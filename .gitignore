@@ -1,0 +1,41 @@
+# Build directories
+build/
+bin/
+lib/
+out/
+dist/
+
+# CMake generated files
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+*.ninja
+.ninja_deps
+.ninja_log
+
+# Compiled Object files & Executables
+*.o
+*.obj
+*.a
+*.so
+*.dylib
+*.exe
+*.out
+*.app
+
+# IDE & Editor settings
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Node.js / Web frontend (웹 관련 파일이 포함된 경우)
+node_modules/
+.env
+*.log
+
+# OS generated files
+.DS_Store
+Thumbs.db

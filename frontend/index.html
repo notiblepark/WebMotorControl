@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Robot Control UI</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div id="app">
+    <aside class="sidebar">
+      <div>
+        <div class="sidebar-header">
+          <div class="sidebar-title">Robot Control</div>
+          <div class="sidebar-subtitle">Crow C++ + WebSocket + SocketCAN</div>
+        </div>
+
+        <div class="menu-group">
+          <button class="menu-btn selected" data-page="dashboard">Dashboard</button>
+          <button class="menu-btn" data-page="motor-control">Motor Control</button>
+          <button class="menu-btn" data-page="module-control">Module Control</button>
+          <button class="menu-btn" data-page="log">Log</button>
+          <button class="menu-btn" data-page="setting">Setting</button>
+        </div>
+      </div>
+
+      <div class="sidebar-bottom">
+          <div class="operation-mode-panel">
+            <div class="sidebar-section-title">
+              Operation Mode
+            </div>
+
+            <div class="operation-mode-buttons">
+              <button
+                id="individualModeBtn"
+                type="button"
+                class="operation-mode-btn">
+                Individual
+              </button>
+
+              <button
+                id="moduleModeBtn"
+                type="button"
+                class="operation-mode-btn">
+                Module
+              </button>
+            </div>
+
+            <div class="operation-mode-state">
+              Current:
+              <strong id="operationModeState">
+                -
+              </strong>
+            </div>
+          </div>
+        <div class="sidebar-motor-panel">
+          <button class="sidebar-scan-btn" onclick="scanMotors()">Scan Motors</button>
+
+          <div class="sidebar-realtime-controls">
+            <button id="startRealtimeBtn" class="sidebar-realtime-btn" onclick="startMotorRealtime()">Start Realtime</button>
+            <button id="stopRealtimeBtn" class="sidebar-realtime-stop-btn" onclick="stopMotorRealtime()">Stop Realtime</button>
+          </div>
+
+          <div class="sidebar-section-title">Connected Motors</div>
+          <div id="motorList" class="motor-list">
+            <div class="motor-empty">No motor connected</div>
+          </div>
+        </div>
+
+        <div class="status-box">
+          <div>Server: <span id="sidebarServerState">-</span></div>
+          <div>CAN: <span id="sidebarCanState">-</span></div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <section id="dashboard" class="content-page active">
+        <h1>Dashboard</h1>
+        <div class="card-grid">
+          <div class="card">
+            <h3>System Status</h3>
+            <p>Server: <strong id="serverState">-</strong></p>
+            <p>CAN: <strong id="canState">-</strong></p>
+          </div>
+          <div class="card">
+            <h3>Selected Motor</h3>
+            <p>CAN ID: <strong id="selectedMotorLabel">-</strong></p>
+            <p>Motor Type: <strong id="selectedMotorType">-</strong></p>
+            <p>Position: <strong id="selectedMotorPos">0.0</strong></p>
+            <p>Velocity: <strong id="selectedMotorVel">0.0</strong></p>
+            <p>Current: <strong id="selectedMotorCur">0.0</strong></p>
+            <p>Status: <strong id="selectedMotorStatus">-</strong></p>
+          </div>
+        </div>
+      </section>
+
+      <section id="motor-control" class="content-page">
+        <h1>Motor Control</h1>
+
+        <div class="card">
+          <h3>Motor Setup</h3>
+          <div class="form-grid motor-setup-grid">
+            <div class="field-block">
+              <label for="motorSelect">Selected Motor</label>
+              <select 
+                id="motorSelect"
+                class="individual-control">
+              </select>
+            </div>
+
+            <div class="field-block">
+              <label>Motor Scan</label>
+              <div class="button-row single-row">
+                <button onclick="scanMotors()">Scan Motors</button>
+              </div>
+            </div>
+
+            <div class="field-block compact-block">
+              <label>Motor Type</label>
+              <div id="motorSetupType" class="readonly-box">-</div>
+            </div>
+
+            <div class="field-block">
+              <label for="motorCanId">CAN ID (New) </label>
+              <div class="inline-input-row">
+                <input type="number" id="motorCanId" class="individual-control" value="1" min="1" step="1" />
+                <button class="individual-control" onclick="setCanId()">Set CAN ID</button>
+              </div>
+            </div>
+
+            <div class="field-block">
+              <label>Origin</label>
+              <div class="button-row single-row">
+                <button class="individual-control" onclick="setOrigin()">Set Position as Origin</button>
+                <button class="individual-control" onclick="goHome()">Go to Origin</button>
+              </div>
+            </div>
+
+            <div class="field-block">
+              <label for="motorStallTime">Motor Stall Time (s)</label>
+              <div class="setup-param-row">
+                <input type="number" id="motorStallTime" class="individual-control" value="3.0" min="0.1" step="0.1" />
+                <button class="individual-control" onclick="setMotorStallTime()">Set Stall Time</button>
+              </div>
+            </div>
+
+            <div class="field-block">
+              <label for="motorOverVoltage">Over Voltage (V)</label>
+              <div class="setup-param-row">
+                <input type="number" id="motorOverVoltage" class="individual-control" value="59.0" min="48" step="0.1" />
+                <button class="individual-control" onclick="setMotorOverVoltage()">Set Voltage</button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Motor Control</h3>
+
+          <div class="motor-control-rows">
+            <!-- 1행: 제어 항목 -->
+            <div class="motor-command-row">
+              <div class="field-block">
+                <label for="motorControlMode">Control Mode</label>
+                <select id="motorControlMode" class="individual-control" onchange="updateMotorControlModeUI()">
+                  <option value="position">Position</option>
+                  <option value="speed">Speed</option>
+                  <option value="current">Current</option>
+                </select>
+              </div>
+
+              <div class="field-block">
+                <label id="motorTargetLabel1" for="motorTargetValue1">
+                  Target Position 1
+                </label>
+                <div class="inline-input-row">
+                  <input type="number" id="motorTargetValue1" class="individual-control" value="0" step="0.1" />
+                  <button class="individual-control" onclick="sendMotorControlTarget(1)">Move</button>
+                </div>
+              </div>
+
+              <div class="field-block">
+                <label id="motorTargetLabel2" for="motorTargetValue2">
+                  Target Position 2
+                </label>
+                <div class="inline-input-row">
+                  <input type="number" id="motorTargetValue2" class="individual-control" value="30" step="0.1" />
+                  <button class="individual-control" onclick="sendMotorControlTarget(2)">Move</button>
+                </div>
+              </div>
+
+              <div class="motor-limit-group">
+                <div class="limit-item">
+                  <label for="motorLimitSpeed">Limit Speed</label>
+                  <input type="number" id="motorLimitSpeed" class="individual-control" value="200" step="1" />
+                </div>
+
+                <div class="limit-item">
+                  <label for="motorLimitCurrent">Limit Current</label>
+                  <input type="number" id="motorLimitCurrent" class="individual-control" value="2.0" step="0.1" />
+                </div>
+              </div>
+              
+              <div class="field-block">
+                <label>Motor Stop</label>
+                <button class="danger" onclick="stopSelectedMotor()">
+                  Stop Motor
+                </button>
+              </div>
+
+              <div class="field-block">
+                <label for="motorRepeatInterval">Repeat Interval (ms)</label>
+                <div class="repeat-inline-row">
+                  <input
+                    type="number"
+                    id="motorRepeatInterval"
+                    class="individual-control"
+                    value="1000"
+                    min="100"
+                    step="100"
+                  />
+                  <button class="individual-control" onclick="startMotorControlRepeat()">Start Repeat</button>
+                  <button class="danger" onclick="stopMotorControlRepeat()">Stop Repeat</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2행: 현재 상태 -->
+            <div class="motor-live-row">
+              <div class="field-block compact-block">
+                <label>Current Position (degree)</label>
+                <div id="motorLivePos" class="readonly-box">0.00</div>
+              </div>
+
+              <div class="field-block compact-block">
+                <label>Current Velocity (RPM)</label>
+                <div id="motorLiveVel" class="readonly-box">0.00</div>
+              </div>
+
+              <div class="field-block compact-block">
+                <label>Current Status</label>
+                <div id="motorLiveStatus" class="readonly-box">-</div>
+              </div>
+            </div>
+          </div>
+        </div>        
+
+        <div class="card">
+          <div class="chart-grid">
+            <div class="chart-wrap">
+              <div class="chart-header">
+                <div>
+                  <strong>Position Graph</strong>
+                  <div class="chart-caption">Target Position vs Current Position</div>
+                </div>
+                <div class="chart-legend">
+                  <span class="legend-chip target">Target</span>
+                  <span class="legend-chip current">Current</span>
+                </div>
+              </div>
+              <canvas id="positionChart" width="420" height="260"></canvas>
+            </div>
+
+            <div class="chart-wrap">
+              <div class="chart-header">
+                <div>
+                  <strong>Speed Graph</strong>
+                  <div class="chart-caption">Target Speed vs Current Speed</div>
+                </div>
+                <div class="chart-legend">
+                  <span class="legend-chip target">Target</span>
+                  <span class="legend-chip current">Current</span>
+                </div>
+              </div>
+              <canvas id="speedChart" width="420" height="260"></canvas>
+            </div>
+
+            <div class="chart-wrap">
+              <div class="chart-header">
+                <div>
+                  <strong>Current Graph</strong>
+                  <div class="chart-caption">Target Current vs Current</div>
+                </div>
+                <div class="chart-legend">
+                  <span class="legend-chip target">Target</span>
+                  <span class="legend-chip current">Current</span>
+                </div>
+              </div>
+              <canvas id="currentChart" width="420" height="260"></canvas>
+            </div>
+          </div>
+        </div> 
+      </section>
+
+      <section id="module-control" class="content-page">
+        <h1>Module Control</h1>
+
+        <!-- 시퀀스 공통 설정 -->
+        <div class="card">
+          <h3>Sequence Settings</h3>
+
+          <div class="module-settings-grid">
+            <div class="field-block">
+              <label for="moduleControlMode">
+                Control Mode
+              </label>
+
+              <select id="moduleControlMode" class="module-control">
+                <option value="position">Position</option>
+              </select>
+            </div>
+
+            <div class="field-block">
+              <label for="moduleTargetInterval">
+                Target Move Time
+              </label>
+
+              <div class="input-with-unit">
+                <input
+                  id="moduleTargetInterval"
+                  class="module-control"
+                  type="number"
+                  value="2000"
+                  min="100"
+                  step="100">
+
+                <span class="input-unit">ms</span>
+              </div>
+            </div>
+
+            <div class="field-block">
+              <label for="moduleMotorInterval">
+                Next Motor Delay
+              </label>
+
+              <div class="input-with-unit">
+                <input
+                  id="moduleMotorInterval"
+                  class="module-control"
+                  type="number"
+                  value="500"
+                  min="0"
+                  step="100">
+
+                <span class="input-unit">ms</span>
+              </div>
+            </div>
+
+            <div class="field-block">
+              <label for="moduleRepeatCount">
+                Repeat Count
+              </label>
+
+              <input
+                id="moduleRepeatCount"
+                class="module-control"
+                type="number"
+                value="1"
+                min="1"
+                step="1">
+            </div>
+          </div>
+        </div>
+
+        <!-- 모터별 제어값 -->
+        <div class="card">
+          <div class="module-header-row">
+            <div>
+              <h3>Motor Sequence</h3>
+              <p class="module-description">
+                선택된 모터가 Target 1, Target 2 순서로 동작합니다.
+              </p>
+            </div>
+
+            <div class="module-selection-buttons">
+              <button id="moduleSelectAllBtn" type="button" class="module-control">
+                Select All
+              </button>
+
+              <button id="moduleClearSelectionBtn" type="button" class="module-control">
+                Clear
+              </button>
+            </div>
+          </div>
+
+          <div class="module-table-wrap">
+            <table class="motor-table module-control-table">
+              <thead>
+                <tr>
+                  <th>Select</th>
+                  <th>Order</th>
+                  <th>No</th>
+                  <th>CAN ID</th>
+                  <th>Type</th>
+                  <th>Position</th>
+                  <th>Target 1</th>
+                  <th>Target 2</th>
+                  <th>Speed Limit</th>
+                  <th>Current Limit</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+
+              <tbody id="moduleMotorTableBody">
+                <!-- JavaScript에서 스캔된 모터 목록을 추가 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 시퀀스 실행 -->
+        <div class="card">
+          <div class="module-control-buttons">
+            <button
+              id="moduleStartBtn"
+              type="button"
+              class="primary-button module-control">
+              Start Sequence
+            </button>
+
+            <button
+              id="moduleStopBtn"
+              type="button"
+              class="danger-button"
+              disabled>
+              Stop Sequence
+            </button>
+
+            <button
+              id="moduleResetBtn"
+              type="button"
+              class="module-control">
+              Reset
+            </button>
+          </div>
+
+          <div class="module-sequence-status">
+            <span>Status</span>
+            <strong id="moduleSequenceStatus">IDLE</strong>
+          </div>
+
+          <div class="module-sequence-progress">
+            <span>Current Step</span>
+            <strong id="moduleSequenceStep">-</strong>
+          </div>
+        </div>
+      </section>
+
+      <section id="log" class="content-page">
+        <h1>Log</h1>
+        <div class="card">
+          <pre id="logBox"></pre>
+        </div>
+      </section>
+
+      <section id="setting" class="content-page">
+        <h1>Setting</h1>
+        <div class="card">
+          <p>서버 주소, WebSocket, 표시 주기 등 설정 항목을 추후 확장할 수 있습니다.</p>
+          <p>현재 예제는 같은 FastAPI 서버 기준으로 동작합니다.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
